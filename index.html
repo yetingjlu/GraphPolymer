@@ -1,0 +1,2603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spectral Graph & Polymers — Interactive Lab</title>
+<!-- Self-contained: no external math libraries needed. Equations use HTML+Unicode. -->
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: #1a1a2e;
+  color: #e0e0e0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Header */
+.header {
+  background: linear-gradient(135deg, #16213e 0%, #0f3460 100%);
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid #e94560;
+  z-index: 10;
+}
+.header h1 {
+  font-size: 1.3em;
+  font-weight: 600;
+  background: linear-gradient(90deg, #e94560, #f5a623);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header .subtitle { font-size: 0.85em; color: #8899aa; padding-left: 2.4ch; }
+
+/* Main grid */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  flex: 1;
+  gap: 4px;
+  padding: 4px;
+  background: #0a0a15;
+  min-height: 0;
+}
+
+/* Expanded panel */
+.panel.expanded {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  z-index: 5;
+}
+.panel.collapsed-hidden {
+  display: none;
+}
+
+/* Expand / collapse button */
+.expand-btn {
+  background: transparent;
+  border: 1px solid #555;
+  color: #aaa;
+  cursor: pointer;
+  padding: 3px 7px;
+  border-radius: 3px;
+  font-size: 0.85em;
+  margin-left: auto;
+  transition: all 0.2s;
+}
+.expand-btn:hover {
+  background: #333;
+  color: #fff;
+  border-color: #e94560;
+}
+.expand-btn.restore {
+  border-color: #e94560;
+  color: #e94560;
+}
+
+/* Scale toggle button */
+.scale-toggle-group {
+  display: flex;
+  gap: 2px;
+  margin-left: 4px;
+}
+.scale-toggle-btn {
+  background: #252540;
+  border: 1px solid #444466;
+  color: #aaa;
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 0.7em;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  transition: all 0.2s;
+}
+.scale-toggle-btn:hover {
+  background: #3a3a55;
+  color: #ddd;
+}
+.scale-toggle-btn.active {
+  background: #e94560;
+  color: white;
+  border-color: #e94560;
+}
+.scale-toggle-btn.active:hover {
+  background: #c23152;
+}
+
+/* Panel */
+.panel {
+  background: #1e1e32;
+  border-radius: 8px;
+  border: 1px solid #2a2a45;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#viz-panel, #curves-panel { overflow-y: auto; }
+.panel-header {
+  background: #252540;
+  padding: 6px 14px;
+  font-size: 0.88em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #c0c0d0;
+  border-bottom: 1px solid #333355;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-header .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+}
+.dot.blue { background: #4fc3f7; }
+.dot.green { background: #81c784; }
+.dot.orange { background: #ffb74d; }
+.dot.red { background: #e57373; }
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  min-height: 0;
+}
+
+/* Input panel */
+#input-panel .panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.form-group label {
+  font-size: 0.88em;
+  color: #8899bb;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.form-group input, .form-group select, .form-group textarea {
+  background: #151525;
+  border: 1px solid #333355;
+  color: #ddd;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 0.85em;
+  font-family: 'Consolas', 'Monaco', monospace;
+}
+.form-group textarea { resize: vertical; min-height: 50px; }
+.form-row { display: flex; gap: 8px; }
+.form-row .form-group { flex: 1; }
+
+.btn {
+  background: linear-gradient(135deg, #e94560 0%, #c23152 100%);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  transition: all 0.2s;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(233, 69, 96, 0.3); }
+.btn.secondary { background: linear-gradient(135deg, #4a5568, #2d3748); }
+.btn.tertiary { background: linear-gradient(135deg, #2b6cb0, #2c5282); }
+
+/* Results panel */
+.result-section {
+  margin-bottom: 10px;
+  background: #16162a;
+  border-radius: 4px;
+  padding: 8px 10px;
+  border: 1px solid #2a2a40;
+}
+.result-section h4 {
+  font-size: 0.85em;
+  color: #f5a623;
+  margin-bottom: 4px;
+  letter-spacing: 0.03em;
+}
+.result-data {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 0.88em;
+  color: #bcc;
+  white-space: pre-wrap;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+/* Canvas containers */
+.canvas-container {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+canvas { display: block; }
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.tab {
+  padding: 4px 10px;
+  font-size: 0.8em;
+  background: #252540;
+  border: 1px solid #333355;
+  color: #8899bb;
+  border-radius: 4px 4px 0 0;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.tab.active { background: #333355; color: #e94560; border-bottom-color: transparent; }
+
+/* Equation display */
+.equation-box {
+  background: #0d0d1a;
+  border: 1px solid #333355;
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin: 6px 0;
+  font-size: 0.85em;
+  overflow-x: auto;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #151525; }
+::-webkit-scrollbar-thumb { background: #333355; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #444466; }
+
+/* Legend */
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8em; margin-top: 4px; }
+.legend-item { display: flex; align-items: center; gap: 4px; }
+.legend-color { width: 12px; height: 12px; border-radius: 2px; }
+
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>🔬 Spectral Graph & Polymers</h1>
+    <div class="subtitle">From Graph Topology to Polymer Rheology</div>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <button class="btn secondary" onclick="loadPreset('dumbbell')">Dumbbell</button>
+    <button class="btn secondary" onclick="loadPreset('linear_trimer')">Linear Trimer</button>
+    <button class="btn secondary" onclick="loadPreset('ring_trimer')">Ring Trimer</button>
+    <button class="btn secondary" onclick="loadPreset('chain')">Rouse Chain</button>
+    <button class="btn secondary" onclick="loadPreset('ring')">Ring Polymer</button>
+    <button class="btn secondary" onclick="loadPreset('star')">Star Polymer</button>
+    <button class="btn secondary" onclick="loadPreset('complete')">Complete Graph</button>
+  </div>
+</div>
+
+<div class="main-grid">
+
+  <!-- TOP-LEFT: Input Panel -->
+  <div id="input-panel" class="panel">
+    <div class="panel-header"><span class="dot blue"></span>Input — Graph & Model Parameters<button class="expand-btn" onclick="togglePanelExpand('input-panel')" title="Expand / collapse panel">⛶</button></div>
+    <div class="panel-body">
+      <div class="form-group">
+        <label>Graph Type</label>
+        <select id="graphType" onchange="onGraphTypeChange()">
+          <option value="dumbbell">Dumbbell (2 beads)</option>
+          <option value="linear_trimer">Linear Trimer (3 beads)</option>
+          <option value="ring_trimer">Ring Trimer (3 beads)</option>
+          <option value="chain" selected>Linear Rouse Chain (N beads)</option>
+          <option value="ring">Ring Polymer (N beads)</option>
+          <option value="star">Star Polymer (N beads)</option>
+          <option value="complete">Complete Graph (N beads)</option>
+          <option value="custom">Custom Edge List</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:1">
+          <label>Number of Beads N</label>
+          <input type="number" id="numBeads" value="6" min="2" max="50">
+        </div>
+      </div>
+      <div class="form-group" id="edgeListGroup">
+        <label>Edge List (one edge per line, "i j" or "i j H". 0-indexed or 1-indexed auto-detected)</label>
+        <textarea id="edgeList" rows="5">1 2
+2 3
+3 4
+4 5
+5 6</textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Spring Stiffness <span style="text-transform:none;">H</span></label>
+          <input type="number" id="springH" value="1.0" step="0.1" min="0.1">
+        </div>
+        <div class="form-group">
+          <label>Friction <span style="text-transform:none;">ζ</span></label>
+          <input type="number" id="frictionZ" value="1.0" step="0.1" min="0.1">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label><span style="text-transform:none;">k<sub>B</sub> T</span></label>
+          <input type="number" id="kBT" value="1.0" step="0.1" min="0.1">
+        </div>
+        <div class="form-group">
+          <label>Number Density <span style="text-transform:none;">n</span></label>
+          <input type="number" id="numDensity" value="1.0" step="0.1" min="0.1">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>
+          <input type="checkbox" id="useWeighted" onchange="toggleWeighted()">
+          Use Weighted Springs / Unequal Frictions
+        </label>
+      </div>
+      <div id="weightedParams" style="display:none;">
+        <div class="form-group">
+          <label>Spring Stiffnesses (one per edge, or single value for all edges)</label>
+          <textarea id="springWeightsInput" rows="3">1.0</textarea>
+        </div>
+        <div class="form-group">
+          <label>Bead Frictions (one per bead, or single value for all)</label>
+          <textarea id="beadFrictionsInput" rows="3">1.0</textarea>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>
+          <input type="checkbox" id="useHI" onchange="toggleHI()">
+          Include Hydrodynamic Interactions (Preaveraged Oseen Tensor)
+        </label>
+      </div>
+      <div id="hiParams" style="display:none;">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Bead Radius a</label>
+            <input type="number" id="beadRadius" value="0.1" step="0.01" min="0.01">
+          </div>
+          <div class="form-group">
+            <label>Solvent Viscosity η_s</label>
+            <input type="number" id="solventVisc" value="1.0" step="0.1" min="0.1">
+          </div>
+        </div>
+      </div>
+      <button class="btn" onclick="computeAll()" style="width:100%;">▶ Compute Full Analysis</button>
+    </div>
+  </div>
+
+  <!-- TOP-RIGHT: Visualization Panel -->
+  <div id="viz-panel" class="panel">
+    <div class="panel-header"><span class="dot orange"></span>Visualization — Molecule, Spectra & Modes<button class="expand-btn" onclick="togglePanelExpand('viz-panel')" title="Expand / collapse panel">⛶</button></div>
+    <div class="panel-body" style="display:flex; flex-direction:column; gap:4px; padding:4px;">
+      <div class="tabs">
+        <div class="tab active" onclick="switchVizTab('molecule', this)">Molecule Graph</div>
+        <div class="tab" onclick="switchVizTab('eigenvalues', this)">Eigenvalue Spectrum</div>
+        <div class="tab" onclick="switchVizTab('modes', this)">Normal Modes</div>
+        <div class="tab" onclick="switchVizTab('relaxation', this)">Relaxation Times</div>
+        <div class="tab" onclick="switchVizTab('degeneracy', this)">Degeneracy</div>
+      </div>
+      <div id="viz-content" class="canvas-container">
+        <canvas id="vizCanvas"></canvas>
+      </div>
+      <div id="mode-selector" style="display:none; padding:4px; text-align:center;">
+        <label style="font-size:0.75em;">Mode: </label>
+        <select id="modeSelect" onchange="drawModes()"></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM-LEFT: Results Panel -->
+  <div id="results-panel" class="panel">
+    <div class="panel-header"><span class="dot green"></span>Computed Results — Matrices, Spectra & Constitutive Eq.<button class="expand-btn" onclick="togglePanelExpand('results-panel')" title="Expand / collapse panel">⛶</button></div>
+    <div class="panel-body" id="results-body">
+      <div style="color:#667; text-align:center; padding:40px;">
+        Press <strong style="color:#e94560;">▶ Compute</strong> to analyze a polymer network.
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM-RIGHT: Constitutive Curves -->
+  <div id="curves-panel" class="panel">
+    <div class="panel-header"><span class="dot red"></span>Constitutive Curves — <span style="text-transform:none;">G(t)</span>, Stress &amp; Viscosity<div class="scale-toggle-group"><button class="scale-toggle-btn active" onclick="setCurveYScale('linear', this)" title="Linear Y-axis">Lin</button><button class="scale-toggle-btn" onclick="setCurveYScale('log', this)" title="Logarithmic Y-axis">Log</button></div><button class="expand-btn" onclick="togglePanelExpand('curves-panel')" title="Expand / collapse panel">⛶</button></div>
+    <div class="panel-body" style="display:flex; flex-direction:column; gap:4px; padding:4px;">
+      <div class="tabs">
+        <div class="tab active" onclick="switchCurveTab('gt', this)"><span style="text-transform:none;">G(t)</span> — Relaxation Modulus</div>
+        <div class="tab" onclick="switchCurveTab('dynmod', this)"><span style="text-transform:none;">G′(ω), G″(ω)</span> — Dynamic Moduli</div>
+        <div class="tab" onclick="switchCurveTab('steadyshear', this)">Steady Shear Viscosity (Cox–Merz)</div>
+        <div class="tab" onclick="switchCurveTab('modalspec', this)">Modal Spectrum Summary</div>
+      </div>
+      <div id="curve-content" class="canvas-container">
+        <canvas id="curveCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ==================== GLOBAL STATE ====================
+let state = {
+  graphType: 'chain',
+  N: 6,
+  edges: [],        // [{i, j, H}]
+  beadFrictions: [], // [ζ1, ζ2, ...] or null for uniform
+  H: 1.0,
+  zeta: 1.0,
+  kBT: 1.0,
+  n: 1.0,
+  useWeighted: false,
+  useHI: false,
+  beadRadius: 0.1,
+  solventVisc: 1.0,
+  // Computed
+  A: null, D: null, L: null, B: null,
+  eigenvalues: null,
+  eigenvectors: null,
+  relaxationTimes: null,
+  modalViscosities: null,
+  mobilityMatrix: null,
+  resistanceMatrix: null,
+  generalizedRates: null, // α_k for weighted/HI
+  // UI
+  yScaleLinear: true,   // true=linear, false=log for viz panel
+  curveYScaleLinear: true, // true=linear, false=log for curves panel
+};
+
+// ==================== PRESETS ====================
+function loadPreset(name) {
+  document.getElementById('useWeighted').checked = false;
+  document.getElementById('useHI').checked = false;
+  document.getElementById('weightedParams').style.display = 'none';
+  document.getElementById('hiParams').style.display = 'none';
+  state.useWeighted = false;
+  state.useHI = false;
+  switch(name) {
+    case 'dumbbell':
+      document.getElementById('graphType').value = 'dumbbell';
+      document.getElementById('numBeads').value = 2;
+      document.getElementById('edgeList').value = '1 2';
+      break;
+    case 'linear_trimer':
+      document.getElementById('graphType').value = 'linear_trimer';
+      document.getElementById('numBeads').value = 3;
+      document.getElementById('edgeList').value = '1 2\n2 3';
+      break;
+    case 'ring_trimer':
+      document.getElementById('graphType').value = 'ring_trimer';
+      document.getElementById('numBeads').value = 3;
+      document.getElementById('edgeList').value = '1 2\n2 3\n3 1';
+      break;
+    case 'chain':
+      document.getElementById('graphType').value = 'chain';
+      document.getElementById('numBeads').value = 6;
+      break;
+    case 'ring':
+      document.getElementById('graphType').value = 'ring';
+      document.getElementById('numBeads').value = 6;
+      break;
+    case 'complete':
+      document.getElementById('graphType').value = 'complete';
+      document.getElementById('numBeads').value = 6;
+      break;
+    case 'star':
+      document.getElementById('graphType').value = 'star';
+      document.getElementById('numBeads').value = 6;
+      document.getElementById('edgeList').value = '0 1\n0 2\n0 3\n0 4\n0 5';
+      break;
+  }
+  onGraphTypeChange();
+  computeAll();
+}
+
+function onGraphTypeChange() {
+  const gt = document.getElementById('graphType').value;
+  const edgeListGroup = document.getElementById('edgeListGroup');
+  const nInput = document.getElementById('numBeads');
+
+  // Show edge list only for custom
+  edgeListGroup.style.display = (gt === 'custom') ? 'flex' : 'none';
+
+  // Fixed-N types: lock N, set value
+  if (gt === 'dumbbell') {
+    nInput.value = 2; nInput.disabled = true;
+  } else if (gt === 'linear_trimer' || gt === 'ring_trimer') {
+    nInput.value = 3; nInput.disabled = true;
+  } else {
+    // Variable-N types: unlock N, default to 6
+    nInput.disabled = false;
+    nInput.value = 6;
+  }
+
+  // Auto-compute when switching graph type
+  computeAll();
+}
+
+function toggleWeighted() {
+  state.useWeighted = document.getElementById('useWeighted').checked;
+  document.getElementById('weightedParams').style.display = state.useWeighted ? 'block' : 'none';
+}
+function toggleHI() {
+  state.useHI = document.getElementById('useHI').checked;
+  document.getElementById('hiParams').style.display = state.useHI ? 'block' : 'none';
+}
+
+// ==================== GRAPH CONSTRUCTION ====================
+function buildGraph() {
+  const gt = document.getElementById('graphType').value;
+  state.graphType = gt;
+  state.N = parseInt(document.getElementById('numBeads').value) || 2;
+  state.H = parseFloat(document.getElementById('springH').value) || 1.0;
+  state.zeta = parseFloat(document.getElementById('frictionZ').value) || 1.0;
+  state.kBT = parseFloat(document.getElementById('kBT').value) || 1.0;
+  state.n = parseFloat(document.getElementById('numDensity').value) || 1.0;
+  state.beadRadius = parseFloat(document.getElementById('beadRadius').value) || 0.1;
+  state.solventVisc = parseFloat(document.getElementById('solventVisc').value) || 1.0;
+
+  let N = state.N;
+  let edges = [];
+
+  switch(gt) {
+    case 'dumbbell':
+      N = 2; state.N = 2;
+      edges = [{i:0, j:1, H: state.H}];
+      break;
+    case 'linear_trimer':
+      N = 3; state.N = 3;
+      edges = [{i:0, j:1, H: state.H}, {i:1, j:2, H: state.H}];
+      break;
+    case 'ring_trimer':
+      N = 3; state.N = 3;
+      edges = [{i:0, j:1, H: state.H}, {i:1, j:2, H: state.H}, {i:2, j:0, H: state.H}];
+      break;
+    case 'chain':
+      edges = [];
+      for (let i = 0; i < N - 1; i++) edges.push({i, j: i+1, H: state.H});
+      break;
+    case 'ring':
+      edges = [];
+      for (let i = 0; i < N - 1; i++) edges.push({i, j: i+1, H: state.H});
+      edges.push({i: N-1, j: 0, H: state.H});
+      break;
+    case 'star':
+      // Central bead 0 connected to outer beads 1..N-1; f = N-1 arms
+      if (N < 2) N = 2;
+      state.N = N;
+      document.getElementById('numBeads').value = N;
+      edges = [];
+      for (let j = 1; j < N; j++) edges.push({i: 0, j, H: state.H});
+      break;
+    case 'complete':
+      edges = [];
+      for (let i = 0; i < N; i++)
+        for (let j = i+1; j < N; j++)
+          edges.push({i, j, H: state.H});
+      break;
+    case 'custom':
+      N = 0;
+      const raw = document.getElementById('edgeList').value.trim();
+      if (!raw) { edges = []; break; }
+      const lines = raw.split('\n').filter(l => l.trim());
+      // First pass: collect all raw vertex indices to detect 0- vs 1-indexing
+      const allRawIdx = [];
+      const parsedLines = [];
+      for (const line of lines) {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length < 2) continue;
+        const rawI = parseInt(parts[0]);
+        const rawJ = parseInt(parts[1]);
+        if (isNaN(rawI) || isNaN(rawJ)) continue;
+        allRawIdx.push(rawI, rawJ);
+        const H = parts.length >= 3 ? parseFloat(parts[2]) : state.H;
+        parsedLines.push({rawI, rawJ, H});
+      }
+      // Auto-detect indexing: if min index >= 1, treat as 1-indexed and subtract 1
+      const minIdx = allRawIdx.length > 0 ? Math.min(...allRawIdx) : 1;
+      const offset = minIdx >= 1 ? 1 : 0;
+      const seenEdges = new Set();
+      for (const {rawI, rawJ, H} of parsedLines) {
+        const i = rawI - offset;
+        const j = rawJ - offset;
+        // Normalize: undirected edge (i,j) = (j,i); skip duplicates
+        const key = Math.min(i, j) + ',' + Math.max(i, j);
+        if (seenEdges.has(key)) continue;
+        seenEdges.add(key);
+        N = Math.max(N, i + 1, j + 1);
+        edges.push({i, j, H});
+      }
+      state.N = N;
+      document.getElementById('numBeads').value = N;
+      break;
+  }
+
+  // Sort edges
+  edges.sort((a, b) => a.i - b.i || a.j - b.j);
+
+  // Override per-edge spring constants from weighted input if enabled
+  // For non-custom graphs, edges were built with default state.H — override with user values.
+  // For custom graphs, edge list already contains per-edge H; user can still override here.
+  if (state.useWeighted && edges.length > 0) {
+    const springInput = document.getElementById('springWeightsInput').value.trim();
+    if (springInput) {
+      const springLines = springInput.split('\n').filter(l => l.trim()).map(l => parseFloat(l.trim()));
+      const useSingleValue = springLines.length === 1 && !isNaN(springLines[0]);
+      if (useSingleValue) {
+        for (let e = 0; e < edges.length; e++) edges[e].H = springLines[0];
+      } else {
+        for (let e = 0; e < Math.min(edges.length, springLines.length); e++) {
+          if (!isNaN(springLines[e])) edges[e].H = springLines[e];
+        }
+      }
+    }
+  }
+
+  state.edges = edges;
+
+  // Build bead frictions
+  if (state.useWeighted) {
+    const fricInput = document.getElementById('beadFrictionsInput').value.trim();
+    const fricLines = fricInput.split('\n').filter(l => l.trim());
+    if (fricLines.length === 1) {
+      const z = parseFloat(fricLines[0]) || state.zeta;
+      state.beadFrictions = new Array(N).fill(z);
+    } else {
+      state.beadFrictions = [];
+      for (const line of fricLines) {
+        const z = parseFloat(line.trim());
+        if (!isNaN(z)) state.beadFrictions.push(z);
+      }
+      // Pad or trim
+      while (state.beadFrictions.length < N) state.beadFrictions.push(state.zeta);
+      state.beadFrictions = state.beadFrictions.slice(0, N);
+    }
+  } else {
+    state.beadFrictions = new Array(N).fill(state.zeta);
+  }
+
+  buildMatrices(edges, N);
+}
+
+function buildMatrices(edges, N) {
+  // Adjacency matrix A
+  const A = Array.from({length: N}, () => new Array(N).fill(0));
+  for (const {i, j} of edges) {
+    A[i][j] = 1;
+    A[j][i] = 1;
+  }
+  state.A = A;
+
+  // Degree matrix D
+  const degrees = new Array(N).fill(0);
+  for (const {i, j} of edges) {
+    degrees[i]++; degrees[j]++;
+  }
+  const D = Array.from({length: N}, () => new Array(N).fill(0));
+  for (let i = 0; i < N; i++) D[i][i] = degrees[i];
+  state.D = D;
+
+  // Graph Laplacian L = D - A
+  const L = Array.from({length: N}, () => new Array(N).fill(0));
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      L[i][j] = D[i][j] - A[i][j];
+    }
+  }
+  state.L = L;
+
+  // Incidence matrix B (M x N)
+  const M = edges.length;
+  const B = Array.from({length: M}, () => new Array(N).fill(0));
+  for (let e = 0; e < M; e++) {
+    const {i, j} = edges[e];
+    B[e][i] = 1;
+    B[e][j] = -1;
+  }
+  state.B = B;
+
+  // Weighted Laplacian L_H
+  if (state.useWeighted) {
+    const LH = Array.from({length: N}, () => new Array(N).fill(0));
+    for (const {i, j, H} of edges) {
+      LH[i][i] += H;
+      LH[j][j] += H;
+      LH[i][j] -= H;
+      LH[j][i] -= H;
+    }
+    state.LH = LH;
+  } else {
+    state.LH = L.map((row, i) => row.map(v => v * state.H));
+  }
+}
+
+// ==================== EIGEN COMPUTATION ====================
+function computeEigenvalues() {
+  const N = state.N;
+  // Diagonalize either the ordinary Laplacian L (unweighted) or weighted L_H
+  const matToDiagonalize = state.useWeighted ? state.LH : state.L;
+  const { eigenvalues, eigenvectors } = symmetricQR(matToDiagonalize, N);
+  state.eigenvalues = eigenvalues;
+  state.eigenvectors = eigenvectors;
+
+  // Compute relaxation times
+  if (state.useHI) {
+    computeHydrodynamicSpectrum();
+  } else {
+    const zetas = state.beadFrictions || new Array(N).fill(state.zeta);
+    if (state.useWeighted && zetas.some((z, i) => i > 0 && Math.abs(z - zetas[0]) > 1e-9)) {
+      // Generalized eigenvalue problem: L_H v = α Z v
+      computeGeneralizedSpectrum(state.LH, zetas);
+    } else if (state.useWeighted) {
+      // Weighted equal-friction: τ = ζ / λ_k(L_H)
+      const zeta = zetas[0];
+      state.relaxationTimes = eigenvalues
+        .filter(lam => lam > 1e-10)
+        .map(lam => zeta / lam);
+      state.modalViscosities = state.relaxationTimes.map(tau =>
+        state.n * state.kBT * tau / 2
+      );
+      state.isGeneralized = false;
+    } else {
+      // Unweighted: eigenvalues are from ordinary L, τ = ζ / (H · λ_k)
+      const zeta = zetas[0];
+      const H = state.H;
+      state.relaxationTimes = eigenvalues
+        .filter(lam => lam > 1e-10)
+        .map(lam => zeta / (H * lam));
+      state.modalViscosities = state.relaxationTimes.map(tau =>
+        state.n * state.kBT * tau / 2
+      );
+      state.isGeneralized = false;
+    }
+  }
+}
+
+function computeGeneralizedSpectrum(LH, zetas) {
+  // L_H v = α Z v → Z^{-1/2} L_H Z^{-1/2} u = α u
+  const N = state.N;
+  const ZinvHalf = zetas.map(z => 1 / Math.sqrt(z));
+  const symL = Array.from({length: N}, () => new Array(N).fill(0));
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      symL[i][j] = LH[i][j] * ZinvHalf[i] * ZinvHalf[j];
+    }
+  }
+  const { eigenvalues: alphas, eigenvectors: uVecs } = symmetricQR(symL, N);
+  state.eigenvalues = alphas; // update display eigenvalues to generalized α_k
+  state.generalizedRates = alphas;
+  const posAlphas = alphas.filter(a => a > 1e-10);
+  state.relaxationTimes = posAlphas.map(a => 1 / a);
+  state.modalViscosities = posAlphas.map(a => state.n * state.kBT / (2 * a));
+  state.isGeneralized = true;
+}
+
+function computeHydrodynamicSpectrum() {
+  // Build preaveraged mobility matrix using Oseen tensor approximation
+  const N = state.N;
+  const a = state.beadRadius;
+  const eta_s = state.solventVisc;
+  const mu0 = 1 / (6 * Math.PI * eta_s * a); // Stokes self-mobility
+
+  const M = Array.from({length: N}, () => new Array(N).fill(0));
+  const positions = getNodePositions(N);
+  for (let i = 0; i < N; i++) {
+    M[i][i] = mu0;
+    for (let j = 0; j < N; j++) {
+      if (i !== j) {
+        const dx = positions[i].x - positions[j].x;
+        const dy = positions[i].y - positions[j].y;
+        const r = Math.sqrt(dx*dx + dy*dy) || 0.001;
+        // Preaveraged Oseen: μ_ij = 1/(6πη_s r)
+        const mu_ij = 1 / (6 * Math.PI * eta_s * r);
+        M[i][j] = Math.min(mu_ij, mu0 * 0.5); // Regularize to keep positive definite
+        M[j][i] = M[i][j];
+      }
+    }
+  }
+  state.mobilityMatrix = M;
+
+  // Build resistance R = M^{-1}
+  const R = invertMatrix(M, N);
+  state.resistanceMatrix = R;
+
+  // Solve generalized eigenvalue: L_H v = α R v
+  // Transform: R^{-1/2} L_H R^{-1/2} u = α u
+  const RinvSqrt = matrixInvSqrt(R, N);
+  const LH = state.useWeighted ? state.LH : state.L.map((row, i) => row.map(v => v * state.H));
+  const temp = matMul(RinvSqrt, LH, N);
+  const Lsym = matMul(temp, RinvSqrt, N);
+
+  const { eigenvalues: alphas } = symmetricQR(Lsym, N);
+  state.eigenvalues = alphas; // update display eigenvalues to HI-modified α_k
+  state.generalizedRates = alphas;
+  const posAlphas = alphas.filter(a => a > 1e-10);
+  state.relaxationTimes = posAlphas.map(a => 1 / a);
+  state.modalViscosities = posAlphas.map(a => state.n * state.kBT / (2 * a));
+  state.isGeneralized = true;
+}
+
+function matMul(A, B, N) {
+  const C = Array.from({length: N}, () => new Array(N).fill(0));
+  for (let i = 0; i < N; i++)
+    for (let k = 0; k < N; k++)
+      for (let j = 0; j < N; j++)
+        C[i][j] += A[i][k] * B[k][j];
+  return C;
+}
+
+// ==================== MATRIX MATH ====================
+function symmetricQR(A, N) {
+  // Working copy
+  const a = A.map(row => [...row]);
+  // Eigenvector accumulator (columns are eigenvectors)
+  const V = Array.from({length: N}, (_, i) => {
+    const v = new Array(N).fill(0);
+    v[i] = 1;
+    return v;
+  });
+
+  const tol = 1e-14;
+  const maxSweeps = 60;  // 60 full sweeps is more than enough for N ≤ 50
+
+  for (let sweep = 0; sweep < maxSweeps; sweep++) {
+    let rotated = false;
+    for (let p = 0; p < N - 1; p++) {
+      for (let q = p + 1; q < N; q++) {
+        const apq = a[p][q];
+        if (Math.abs(apq) < tol) continue;
+
+        rotated = true;
+        const app = a[p][p], aqq = a[q][q];
+        // Compute Jacobi rotation angle
+        const theta = 0.5 * Math.atan2(-2 * apq, app - aqq);
+        const c = Math.cos(theta), s = Math.sin(theta);
+
+        // Update diagonal and (p,q) entries
+        a[p][p] = c*c*app + s*s*aqq - 2*c*s*apq;
+        a[q][q] = s*s*app + c*c*aqq + 2*c*s*apq;
+        a[p][q] = a[q][p] = 0;  // explicitly zeroed by rotation
+
+        // Update remaining off-diagonals in rows/cols p and q
+        for (let k = 0; k < N; k++) {
+          if (k !== p && k !== q) {
+            const akp = a[k][p], akq = a[k][q];
+            a[k][p] = a[p][k] = c*akp - s*akq;
+            a[k][q] = a[q][k] = s*akp + c*akq;
+          }
+        }
+
+        // Accumulate eigenvectors: V_new = V_old * J(p,q,theta)
+        for (let k = 0; k < N; k++) {
+          const vkp = V[k][p], vkq = V[k][q];
+          V[k][p] = c*vkp - s*vkq;
+          V[k][q] = s*vkp + c*vkq;
+        }
+      }
+    }
+    if (!rotated) break; // converged
+  }
+
+  // Extract eigenvalues from diagonal
+  const eigenvalues = [];
+  for (let i = 0; i < N; i++) eigenvalues.push(a[i][i]);
+
+  // --- EXPLICIT ZERO CLAMPING ---
+  // The Laplacian L satisfies L·1 = 0 exactly, so the smallest eigenvalue
+  // MUST be 0. Jacobi rotations preserve the spectrum but accumulate ~1e-15
+  // floating-point drift. We find the eigenvalue closest to 0 and clamp it.
+  let minAbsIdx = 0;
+  for (let i = 1; i < N; i++) {
+    if (Math.abs(eigenvalues[i]) < Math.abs(eigenvalues[minAbsIdx])) minAbsIdx = i;
+  }
+  if (Math.abs(eigenvalues[minAbsIdx]) < 1e-9) {
+    eigenvalues[minAbsIdx] = 0.0;
+  }
+
+  // Sort by eigenvalue (ascending)
+  const indices = eigenvalues.map((v, i) => i);
+  indices.sort((a, b) => eigenvalues[a] - eigenvalues[b]);
+
+  const sortedEigenvalues = indices.map(i => eigenvalues[i]);
+
+  // Build eigenvector matrix: eigVecs[j] = j-th eigenvector (column j of V after reordering)
+  const eigVecs = Array.from({length: N}, (_, j) => {
+    const col = indices[j];
+    const v = new Array(N);
+    for (let i = 0; i < N; i++) v[i] = V[i][col];
+    // Normalize to unit length
+    let norm = 0;
+    for (let i = 0; i < N; i++) norm += v[i] * v[i];
+    norm = Math.sqrt(norm);
+    if (norm > 1e-14) {
+      for (let i = 0; i < N; i++) v[i] /= norm;
+    }
+    return v;
+  });
+
+  return { eigenvalues: sortedEigenvalues, eigenvectors: eigVecs };
+}
+
+
+// ==================== MATRIX DISPLAY (INTEGER-AWARE) ====================
+// If all entries are within 1e-9 of integers, display as integers.
+
+function invertMatrix(A, N) {
+  // Gauss-Jordan
+  const aug = A.map((row, i) => [...row, ...Array.from({length: N}, (_, j) => i === j ? 1 : 0)]);
+  for (let col = 0; col < N; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < N; r++) if (Math.abs(aug[r][col]) > Math.abs(aug[pivot][col])) pivot = r;
+    [aug[col], aug[pivot]] = [aug[pivot], aug[col]];
+    const piv = aug[col][col];
+    for (let c = 0; c < 2*N; c++) aug[col][c] /= piv;
+    for (let r = 0; r < N; r++) {
+      if (r !== col) {
+        const factor = aug[r][col];
+        for (let c = 0; c < 2*N; c++) aug[r][c] -= factor * aug[col][c];
+      }
+    }
+  }
+  return aug.map(row => row.slice(N));
+}
+
+function matrixSqrt(A, N) {
+  // Eigen-decompose: A = V Λ V^T, then sqrt(A) = V sqrt(Λ) V^T
+  const { eigenvalues, eigenvectors } = symmetricQR(A, N);
+  const sqrt = Array.from({length: N}, () => new Array(N).fill(0));
+  for (let k = 0; k < N; k++) {
+    const lam = Math.sqrt(Math.max(0, eigenvalues[k]));
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        sqrt[i][j] += eigenvectors[k][i] * lam * eigenvectors[k][j];
+      }
+    }
+  }
+  return sqrt;
+}
+
+function matrixInvSqrt(A, N) {
+  const { eigenvalues, eigenvectors } = symmetricQR(A, N);
+  const invSqrt = Array.from({length: N}, () => new Array(N).fill(0));
+  for (let k = 0; k < N; k++) {
+    const lam = eigenvalues[k] > 1e-12 ? 1 / Math.sqrt(eigenvalues[k]) : 0;
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        invSqrt[i][j] += eigenvectors[k][i] * lam * eigenvectors[k][j];
+      }
+    }
+  }
+  return invSqrt;
+}
+
+// ==================== NODE POSITIONS ====================
+function getNodePositions(N, canvasW, canvasH) {
+  const positions = [];
+  const cx = 0, cy = 0;
+  const gt = state.graphType;
+
+  // Responsive radius for circular layouts: fit within canvas, leave padding
+  const minDim = (canvasW && canvasH) ? Math.min(canvasW, canvasH) : 300;
+  const r = Math.max(30, minDim / 2 - 25);
+
+  if (gt === 'star') {
+    positions.push({x: cx, y: cy});
+    for (let i = 1; i < N; i++) {
+      const angle = (2 * Math.PI * (i - 1)) / (N - 1) - Math.PI / 2;
+      positions.push({x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle)});
+    }
+  } else if (gt === 'ring' || gt === 'ring_trimer') {
+    for (let i = 0; i < N; i++) {
+      const angle = (2 * Math.PI * i) / N - Math.PI / 2;
+      positions.push({x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle)});
+    }
+  } else if (gt === 'complete') {
+    for (let i = 0; i < N; i++) {
+      const angle = (2 * Math.PI * i) / N - Math.PI / 2;
+      positions.push({x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle)});
+    }
+  } else if (gt === 'custom') {
+    // Circular layout for arbitrary custom graphs
+    for (let i = 0; i < N; i++) {
+      const angle = (2 * Math.PI * i) / N - Math.PI / 2;
+      positions.push({x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle)});
+    }
+  } else {
+    // Linear chain arrangement (dumbbell, linear trimer, Rouse chain)
+    // Scale proportionally with canvas size — nodes fill a fraction of available width
+    const availW = Math.max(120, (canvasW || 400) - 80);
+    // Spacing = available width divided by max(N, 3), so small-N molecules
+    // still expand when the panel is enlarged, and large-N chains fill nicely.
+    const spacing = availW / Math.max(N, 3);
+    const totalWidth = spacing * (N - 1);
+    for (let i = 0; i < N; i++) {
+      positions.push({x: cx - totalWidth/2 + spacing * i, y: cy});
+    }
+  }
+  return positions;
+}
+
+// ==================== DRAWING ====================
+function getVizCanvas() { return document.getElementById('vizCanvas'); }
+function getCurveCanvas() { return document.getElementById('curveCanvas'); }
+
+// ==================== SCALE HELPERS ====================
+// Returns {toY, maxDisplay, minPos, ticks} for drawing with linear or log y-axis
+function makeYScale(values, margin, ph, useLog) {
+  if (!values || values.length === 0) return null;
+  if (useLog) {
+    const posVals = values.filter(function(v) { return v > 1e-14; });
+    if (posVals.length === 0) return null;
+    const minPos = Math.min.apply(null, posVals);
+    const maxVal = Math.max.apply(null, values);
+    if (maxVal <= 1e-14) return null;
+    // Pad the range: min at one decade below smallest positive, max at 1.2x
+    const logMin = Math.log(minPos * 0.1);
+    const logMax = Math.log(maxVal * 1.2);
+    const logRange = logMax - logMin || 1;
+    return {
+      toY: function(val) {
+        // Let values fall where they naturally belong — the curve will be
+        // clipped to the chart area. Avoid log(0) = -Infinity with a tiny floor.
+        var logVal = Math.log(Math.max(val, 1e-300));
+        return margin.top + ph - ((logVal - logMin) / logRange) * ph;
+      },
+      maxDisplay: Math.exp(logMax),
+      minPos: minPos,
+      logMin: logMin,
+      logMax: logMax,
+      logRange: logRange,
+    };
+  } else {
+    const maxVal = Math.max.apply(null, values) * 1.15 || 1;
+    return {
+      toY: function(val) {
+        return margin.top + ph - (val / maxVal) * ph;
+      },
+      maxDisplay: maxVal,
+      minPos: 0,
+    };
+  }
+}
+
+// Draw a "10^exp" label at (x, y) with proper superscript.
+// ctx.textAlign and ctx.font should be set before calling.
+// For 'right', the entire label (10 + superscript) ends at x.
+// For 'left', it starts at x. For 'center', centered at x.
+function drawTenPowerLabel(ctx, x, y, exp) {
+  if (exp === 0) { ctx.fillText('1', x, y); return; }
+  if (exp === 1) { ctx.fillText('10', x, y); return; }
+
+  var prevFont = ctx.font;
+  var prevAlign = ctx.textAlign;
+  var expStr = String(exp);
+
+  // Measure superscript width
+  ctx.font = 'bold 9px sans-serif';
+  var expW = ctx.measureText(expStr).width;
+  ctx.font = prevFont;
+  var tenW = ctx.measureText('10').width;
+  var gap = 1;
+  var totalW = tenW + gap + expW;
+
+  var tenL, expL; // left-edge x-positions for "10" and exponent
+
+  if (prevAlign === 'right') {
+    // Full label ends at x — build right-to-left
+    expL = x - expW;
+    tenL = expL - gap - tenW;
+  } else if (prevAlign === 'center') {
+    // Full label centered at x
+    tenL = x - totalW / 2;
+    expL = tenL + tenW + gap;
+  } else {
+    // Left-aligned: full label starts at x
+    tenL = x;
+    expL = x + tenW + gap;
+  }
+
+  // Draw "10" — use explicit textAlign per draw so positions are absolute
+  ctx.textAlign = 'left';
+  ctx.fillText('10', tenL, y);
+
+  // Draw exponent — smaller, raised, to the right of "10"
+  ctx.font = 'bold 9px sans-serif';
+  ctx.fillText(expStr, expL, y - 4);
+
+  // Restore
+  ctx.font = prevFont;
+  ctx.textAlign = prevAlign;
+}
+
+// Draw log-scale y-axis ticks with proper superscript rendering
+function drawLogYTicks(ctx, scaleInfo, margin, pw, ph) {
+  if (!scaleInfo || !scaleInfo.logMin) return;
+  const logMin = scaleInfo.logMin;
+  const logMax = scaleInfo.logMax;
+  const logRange = scaleInfo.logRange;
+  // Generate ticks at powers of 10
+  const startExp = Math.floor(logMin / Math.LN10);
+  const endExp = Math.ceil(logMax / Math.LN10);
+  ctx.textAlign = 'right';
+  for (let exp = startExp; exp <= endExp; exp++) {
+    const val = Math.pow(10, exp);
+    if (val < scaleInfo.minPos * 0.4 || val > scaleInfo.maxDisplay * 1.5) continue;
+    const y = margin.top + ph - ((Math.log(val) - logMin) / logRange) * ph;
+    if (y < margin.top - 5 || y > margin.top + ph + 5) continue;
+
+    // Draw grid line
+    ctx.strokeStyle = '#2a2a40';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(margin.left, y); ctx.lineTo(margin.left + pw, y); ctx.stroke();
+
+    // Draw label with proper superscript (all powers use 10^exp format)
+    ctx.fillStyle = '#aaa';
+    ctx.font = '12px sans-serif';
+    drawTenPowerLabel(ctx, margin.left - 6, y + 3, exp);
+  }
+}
+
+// Draw linear-scale y-axis ticks
+function drawLinearYTicks(ctx, maxVal, margin, pw, ph, numTicks) {
+  numTicks = numTicks || 5;
+  ctx.fillStyle = '#aaa';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= numTicks; i++) {
+    const val = (maxVal / numTicks) * i;
+    const y = margin.top + ph - (ph / numTicks) * i;
+    ctx.fillText(val.toFixed(3), margin.left - 6, y + 3);
+    ctx.strokeStyle = '#2a2a40';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(margin.left, y); ctx.lineTo(margin.left + pw, y); ctx.stroke();
+  }
+}
+
+function sizeCanvas(canvas) {
+  var rect = canvas.parentElement.getBoundingClientRect();
+  var w = Math.floor(rect.width);
+  var h = Math.floor(rect.height);
+  if (w < 100) w = 400;
+  if (h < 100) h = 200;
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+}
+
+let currentVizTab = 'molecule';
+let currentCurveTab = 'gt';
+
+function switchVizTab(tab, el) {
+  currentVizTab = tab;
+  document.querySelectorAll('#viz-panel .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('mode-selector').style.display = (tab === 'modes') ? 'block' : 'none';
+  if (tab === 'modes') updateModeSelector();
+  updateViz();
+}
+
+function switchCurveTab(tab, el) {
+  currentCurveTab = tab;
+  document.querySelectorAll('#curves-panel .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  updateCurves();
+}
+
+// ==================== PANEL EXPAND / COLLAPSE ====================
+let expandedPanelId = null;
+
+function togglePanelExpand(panelId) {
+  const panel = document.getElementById(panelId);
+  if (!panel) return;
+
+  if (expandedPanelId === panelId) {
+    // Collapse: restore all panels
+    collapsePanel();
+  } else {
+    // If another panel was expanded, collapse it first
+    if (expandedPanelId) collapsePanel();
+    // Expand this panel
+    expandPanel(panelId);
+  }
+}
+
+function expandPanel(panelId) {
+  const panel = document.getElementById(panelId);
+  if (!panel) return;
+  const allPanels = document.querySelectorAll('.main-grid > .panel');
+  allPanels.forEach(p => {
+    if (p.id !== panelId) p.classList.add('collapsed-hidden');
+  });
+  panel.classList.add('expanded');
+  // Update expand button appearance
+  const btn = panel.querySelector('.expand-btn');
+  if (btn) {
+    btn.classList.add('restore');
+    btn.innerHTML = '✕';
+    btn.title = 'Restore 4-panel layout';
+  }
+  expandedPanelId = panelId;
+  // Redraw canvases after resize
+  setTimeout(() => { updateViz(); updateCurves(); }, 100);
+}
+
+function collapsePanel() {
+  if (!expandedPanelId) return;
+  const panel = document.getElementById(expandedPanelId);
+  const allPanels = document.querySelectorAll('.main-grid > .panel');
+  allPanels.forEach(p => {
+    p.classList.remove('collapsed-hidden');
+    p.classList.remove('expanded');
+  });
+  if (panel) {
+    const btn = panel.querySelector('.expand-btn');
+    if (btn) {
+      btn.classList.remove('restore');
+      btn.innerHTML = '⛶';
+      btn.title = 'Expand / collapse panel';
+    }
+  }
+  expandedPanelId = null;
+  // Redraw canvases after resize
+  setTimeout(() => { updateViz(); updateCurves(); }, 100);
+}
+
+// ==================== SCALE TOGGLE ====================
+function setCurveYScale(mode, el) {
+  state.curveYScaleLinear = (mode === 'linear');
+  // Update button active states
+  const btns = document.querySelectorAll('#curves-panel .scale-toggle-btn');
+  btns.forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  updateCurves();
+}
+
+function updateCurves() {
+  if (!state.eigenvalues) return;
+  switch(currentCurveTab) {
+    case 'gt': drawGT(); break;
+    case 'dynmod': drawDynamicModuli(); break;
+    case 'steadyshear': drawSteadyShear(); break;
+    case 'modalspec': drawModalSpectrumSummary(); break;
+  }
+}
+
+function updateModeSelector() {
+  const sel = document.getElementById('modeSelect');
+  sel.innerHTML = '';
+  if (!state.eigenvalues) return;
+  for (let i = 0; i < state.N; i++) {
+    const lam = state.eigenvalues[i];
+    if (lam < 1e-10) {
+      sel.innerHTML += `<option value="${i}">Mode ${i}: λ = 0 (translational)</option>`;
+    } else {
+      sel.innerHTML += `<option value="${i}">Mode ${i}: λ = ${lam.toFixed(4)}</option>`;
+    }
+  }
+}
+
+function drawModes() {
+  updateViz();
+  updateCurves();
+}
+
+// ==================== VISUALIZATION ====================
+function updateViz() {
+  if (!state.eigenvalues) return;
+  switch(currentVizTab) {
+    case 'molecule': drawMolecule(); break;
+    case 'eigenvalues': drawEigenvalueSpectrum(); break;
+    case 'modes': drawModeShapes(); break;
+    case 'relaxation': drawRelaxationTimes(); break;
+    case 'degeneracy': drawDegeneracy(); break;
+  }
+}
+
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawMolecule() {
+  const canvas = getVizCanvas();
+    sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const N = state.N;
+  const positions = getNodePositions(N, W, H);
+  const cx = W/2, cy = H/2;
+
+  // Draw edges (springs)
+  ctx.strokeStyle = '#4a6fa5';
+  ctx.lineWidth = 2.5;
+  for (const {i, j, H} of state.edges) {
+    const pi = positions[i], pj = positions[j];
+    ctx.beginPath();
+    ctx.moveTo(cx + pi.x, cy + pi.y);
+    ctx.lineTo(cx + pj.x, cy + pj.y);
+    ctx.stroke();
+
+    // Spring label — offset perpendicular to edge to avoid overlap
+    if (state.useWeighted) {
+      const mx = cx + (pi.x + pj.x)/2;
+      const my = cy + (pi.y + pj.y)/2;
+      const dx = pj.x - pi.x, dy = pj.y - pi.y;
+      const len = Math.sqrt(dx*dx + dy*dy) || 1;
+      // perpendicular unit vector (rotate 90°)
+      const px2 = -dy / len, py2 = dx / len;
+      const offset = 18;
+      ctx.fillStyle = '#f5a623';
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('H=' + H.toFixed(1), mx + px2 * offset, my + py2 * offset);
+    }
+  }
+
+  // Draw nodes (beads)
+  for (let i = 0; i < N; i++) {
+    const px = cx + positions[i].x;
+    const py = cy + positions[i].y;
+    // Gradient
+    const grad = ctx.createRadialGradient(px, py, 2, px, py, 16);
+    grad.addColorStop(0, '#81c784');
+    grad.addColorStop(1, '#2e7d32');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(px, py, 15, 0, 2*Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = '#a5d6a7';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Node number — centered slightly above center
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(i + 1, px, py - 4);
+
+    // Bead friction label — centered slightly below center, inside the node
+    if (state.useWeighted && state.beadFrictions) {
+      const z = state.beadFrictions[i];
+      ctx.fillStyle = '#ffb74d';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ζ=' + z.toFixed(1), px, py + 6);
+    }
+  }
+
+  // Title
+  ctx.fillStyle = '#ccc';
+  ctx.font = '13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ddd';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('N = ' + N + ' beads,  M = ' + state.edges.length + ' springs', 10, 20);
+  const gtNames = {
+    dumbbell: 'Dumbbell', linear_trimer: 'Linear Trimer', ring_trimer: 'Ring Trimer',
+    chain: 'Linear Rouse Chain', ring: 'Ring Polymer', star: 'Star Polymer',
+    complete: 'Complete Graph K_' + N, custom: 'Custom Graph'
+  };
+  ctx.fillText(gtNames[state.graphType] || 'Custom', 10, 40);
+}
+
+function drawEigenvalueSpectrum() {
+  const canvas = getVizCanvas();
+    sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const lam = state.eigenvalues;
+  const N = lam.length;
+  if (N === 0) return;
+
+  const margin = {top: 40, right: 30, bottom: 50, left: 70};
+  const pw = W - margin.left - margin.right;
+  const ph = H - margin.top - margin.bottom;
+
+  const useLog = !state.yScaleLinear;
+  const scaleInfo = makeYScale(lam, margin, ph, useLog);
+  if (!scaleInfo) return;
+
+  // Axes
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin.left, margin.top);
+  ctx.lineTo(margin.left, margin.top + ph);
+  ctx.lineTo(margin.left + pw, margin.top + ph);
+  ctx.stroke();
+
+  // Y axis labels
+  if (useLog) {
+    drawLogYTicks(ctx, scaleInfo, margin, pw, ph);
+  } else {
+    drawLinearYTicks(ctx, scaleInfo.maxDisplay, margin, pw, ph, 5);
+  }
+
+  // Bar chart
+  const barW = Math.min(50, pw / N - 8);
+  const gap = pw / N;
+  const colors = ['#4fc3f7', '#81c784', '#ffb74d', '#e57373', '#ba68c8', '#4db6ac', '#f06292', '#7986cb'];
+
+  // In log mode, bars start from the axis floor
+  const barBaseY = useLog ? scaleInfo.toY(Math.exp(scaleInfo.logMin)) : (margin.top + ph);
+
+  for (let i = 0; i < N; i++) {
+    const x = margin.left + gap * i + gap/2 - barW/2;
+    let barTopY;
+    if (useLog && lam[i] < 1e-10) {
+      barTopY = margin.top + ph; // zero eigenvalue: no visible bar
+    } else {
+      barTopY = scaleInfo.toY(lam[i]);
+    }
+    const h = Math.max(0, barBaseY - barTopY);
+    const y = barTopY;
+
+    // Degeneracy indication
+    const degCount = lam.filter(l => Math.abs(l - lam[i]) < 1e-8).length;
+    const color = colors[i % colors.length];
+    ctx.fillStyle = color;
+
+    // Rounded bar
+    if (h > 0.5) {
+      roundRect(ctx, x, y, barW, h, 3);
+      ctx.fill();
+    }
+
+    // Highlight zero eigenvalue
+    if (lam[i] < 1e-10) {
+      ctx.fillStyle = '#f5a623';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('λ₀=0', x + barW/2, margin.top + ph + 14);
+      ctx.fillText('(translational)', x + barW/2, margin.top + ph + 28);
+    } else {
+      ctx.fillStyle = 'white';
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(lam[i].toFixed(3), x + barW/2, margin.top + ph + 14);
+      if (degCount > 1) {
+        ctx.fillStyle = '#f5a623';
+        ctx.fillText('×' + degCount, x + barW/2, margin.top + ph + 28);
+      }
+    }
+  }
+
+  // Title
+  ctx.fillStyle = '#ddd';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Graph Laplacian Eigenvalue Spectrum' + (useLog ? ' (log scale)' : ''), W/2, 22);
+
+  // X label
+  ctx.fillStyle = '#aaa';
+  ctx.font = '13px sans-serif';
+  ctx.fillText('Mode index k', W/2, margin.top + ph + 44);
+
+  // Y label
+  ctx.save();
+  ctx.translate(16, margin.top + ph/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('λ_k (eigenvalue)', 0, 0);
+  ctx.restore();
+}
+
+function drawRelaxationTimes() {
+  const canvas = getVizCanvas();
+    sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const taus = state.relaxationTimes;
+  if (!taus || taus.length === 0) return;
+
+  const margin = {top: 40, right: 30, bottom: 50, left: 70};
+  const pw = W - margin.left - margin.right;
+  const ph = H - margin.top - margin.bottom;
+
+  const useLog = !state.yScaleLinear;
+  const scaleInfo = makeYScale(taus, margin, ph, useLog);
+  if (!scaleInfo) return;
+
+  // Axes
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin.left, margin.top);
+  ctx.lineTo(margin.left, margin.top + ph);
+  ctx.lineTo(margin.left + pw, margin.top + ph);
+  ctx.stroke();
+
+  // Y axis
+  if (useLog) {
+    drawLogYTicks(ctx, scaleInfo, margin, pw, ph);
+  } else {
+    drawLinearYTicks(ctx, scaleInfo.maxDisplay, margin, pw, ph, 5);
+  }
+
+  // Bars
+  const barBaseY = useLog ? scaleInfo.toY(Math.exp(scaleInfo.logMin)) : (margin.top + ph);
+  const gap = pw / taus.length;
+  const barW = Math.min(50, gap - 8);
+  for (let i = 0; i < taus.length; i++) {
+    const x = margin.left + gap * i + gap/2 - barW/2;
+    const barTopY = scaleInfo.toY(taus[i]);
+    const h = Math.max(0.5, barBaseY - barTopY);
+    const y = barTopY;
+
+    const grad = ctx.createLinearGradient(x, y, x, margin.top + ph);
+    grad.addColorStop(0, '#ff7043');
+    grad.addColorStop(1, '#bf360c');
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    roundRect(ctx, x, y, barW, h, 3);
+    ctx.fill();
+
+    ctx.fillStyle = 'white';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(taus[i].toFixed(3), x + barW/2, margin.top + ph + 14);
+    ctx.fillText('τ_' + (i+1), x + barW/2, margin.top + ph + 28);
+  }
+
+  ctx.fillStyle = '#ddd';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Relaxation Times τₖ = ζ/(H·λₖ)' + (useLog ? ' (log scale)' : ''), W/2, 22);
+
+  ctx.fillStyle = '#aaa';
+  ctx.font = '13px sans-serif';
+  ctx.fillText('Mode index', W/2, margin.top + ph + 44);
+
+  ctx.save();
+  ctx.translate(16, margin.top + ph/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('τ_k (relaxation time)', 0, 0);
+  ctx.restore();
+}
+
+function drawModeShapes() {
+  const canvas = getVizCanvas();
+    sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!state.eigenvectors) return;
+  const N = state.N;
+  const modeIdx = parseInt(document.getElementById('modeSelect').value) || 0;
+  const vec = state.eigenvectors[modeIdx];
+  const lam = state.eigenvalues[modeIdx];
+
+  // Draw mode vector as displacement arrows on the molecule
+  const positions = getNodePositions(N, W, H);
+  const cx = W/2, cy = H/2;
+
+  // Draw edges dimly
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1.5;
+  for (const {i, j} of state.edges) {
+    ctx.beginPath();
+    ctx.moveTo(cx + positions[i].x, cy + positions[i].y);
+    ctx.lineTo(cx + positions[j].x, cy + positions[j].y);
+    ctx.stroke();
+  }
+
+  // Max component for scaling
+  const maxComp = Math.max(...vec.map(Math.abs)) || 1;
+  const arrowScale = 60 / maxComp;
+
+  // Sign convention: normalize so first nonzero component is positive
+  let sign = 1;
+  for (let i = 0; i < N; i++) {
+    if (Math.abs(vec[i]) > 0.01) { sign = vec[i] > 0 ? 1 : -1; break; }
+  }
+
+  for (let i = 0; i < N; i++) {
+    const px = cx + positions[i].x;
+    const py = cy + positions[i].y;
+    const displacement = vec[i] * sign * arrowScale;
+
+    // Node
+    if (Math.abs(displacement) > 0.5) {
+      // Colored by sign
+      const alpha = Math.abs(vec[i]) / maxComp;
+      ctx.fillStyle = displacement > 0 ? `rgba(255,100,100,${0.3 + alpha*0.7})` : `rgba(100,100,255,${0.3 + alpha*0.7})`;
+    } else {
+      ctx.fillStyle = '#555';
+    }
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, 2*Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = '#888';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Arrow showing displacement
+    const endX = px + displacement * Math.cos(Math.PI/2); // vertical displacement
+    const endY = py - displacement; // Actually let's just use vertical for clarity
+
+    // Better: use vector value to change node size and color
+    const nodeR = 5 + Math.abs(vec[i]) / maxComp * 12;
+    ctx.fillStyle = displacement > 0 ? 'rgba(233,69,96,0.8)' : 'rgba(79,195,247,0.8)';
+    ctx.beginPath();
+    ctx.arc(px, py, nodeR, 0, 2*Math.PI);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(i + 1, px, py);
+
+    // Vector component value
+    ctx.fillStyle = '#ccc';
+    ctx.font = '13px monospace';
+    ctx.fillText(vec[i].toFixed(3), px, py + nodeR + 12);
+  }
+
+  // Info
+  ctx.fillStyle = '#ddd';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  const modeLabel = lam < 1e-10 ? `Mode ${modeIdx} (Translational, λ = 0)` : `Mode ${modeIdx}: λ = ${lam.toFixed(4)}`;
+  ctx.fillText(modeLabel, W/2, 22);
+
+  // Legend
+  ctx.fillStyle = 'rgba(233,69,96,0.9)';
+  ctx.fillRect(W/2 - 100, H - 25, 12, 12);
+  ctx.fillStyle = 'rgba(79,195,247,0.9)';
+  ctx.fillRect(W/2 + 20, H - 25, 12, 12);
+  ctx.fillStyle = '#aaa';
+  ctx.font = '13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Positive phase', W/2 - 84, H - 15);
+  ctx.fillText('Negative phase', W/2 + 36, H - 15);
+}
+
+function drawDegeneracy() {
+  const canvas = getVizCanvas();
+    sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const lam = state.eigenvalues.filter(l => l > 1e-10);
+  if (lam.length === 0) { ctx.fillText('No internal modes', W/2, H/2); return; }
+
+  // Group by value
+  const groups = [];
+  const seen = new Set();
+  for (const l of lam) {
+    if (seen.has(l)) continue;
+    const count = lam.filter(x => Math.abs(x - l) < 1e-8).length;
+    groups.push({ value: l, multiplicity: count });
+    seen.add(l);
+  }
+
+  const distinctCount = groups.length;
+  const totalInternal = lam.length;
+
+  const margin = {top: 50, right: 30, bottom: 50, left: 70};
+  const pw = W - margin.left - margin.right;
+  const ph = H - margin.top - margin.bottom;
+
+  const maxM = Math.max.apply(null, groups.map(function(g) { return g.multiplicity; }));
+  const useLog = !state.yScaleLinear;
+
+  // Axes
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin.left, margin.top);
+  ctx.lineTo(margin.left, margin.top + ph);
+  ctx.lineTo(margin.left + pw, margin.top + ph);
+  ctx.stroke();
+
+  // X-axis: eigenvalues (use log or linear for x positioning)
+  const vals = groups.map(function(g) { return g.value; });
+  const xScaleInfo = makeYScale(vals, margin, pw, useLog); // reuse: treats horizontal
+  const maxVal = useLog ? xScaleInfo.maxDisplay : Math.max.apply(null, vals) * 1.2;
+
+  // Y axis (multiplicity - always linear, small integer values)
+  const yMax = maxM * 1.6 || 2;
+  drawLinearYTicks(ctx, yMax, margin, pw, ph, 5);
+
+  // X axis labels
+  ctx.fillStyle = '#aaa';
+  ctx.textAlign = 'center';
+  ctx.font = '12px sans-serif';
+  for (let gi = 0; gi < groups.length; gi++) {
+    const g = groups[gi];
+    const x = useLog
+      ? margin.left + ((Math.log(g.value) - xScaleInfo.logMin) / xScaleInfo.logRange) * pw
+      : margin.left + (g.value / maxVal) * pw;
+    ctx.fillText(g.value.toFixed(3), x, margin.top + ph + 16);
+  }
+
+  // Bubbles
+  for (let gi = 0; gi < groups.length; gi++) {
+    const g = groups[gi];
+    const x = useLog
+      ? margin.left + ((Math.log(g.value) - xScaleInfo.logMin) / xScaleInfo.logRange) * pw
+      : margin.left + (g.value / maxVal) * pw;
+    const y = margin.top + ph - (g.multiplicity / yMax) * ph;
+    const r = 8 + g.multiplicity * 10;
+
+    const grad = ctx.createRadialGradient(x, y, r*0.2, x, y, r);
+    grad.addColorStop(0, 'rgba(233,69,96,0.8)');
+    grad.addColorStop(1, 'rgba(233,69,96,0.2)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 2*Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = '#e94560';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('×' + g.multiplicity, x, y + 4);
+  }
+
+  ctx.fillStyle = '#ddd';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Degeneracy Analysis: ' + totalInternal + ' internal modes, ' + distinctCount + ' distinct λ' + (useLog ? ' (log λ)' : ''), W/2, 22);
+
+  ctx.fillStyle = '#aaa';
+  ctx.font = '13px sans-serif';
+  ctx.fillText('Eigenvalue λ', W/2, margin.top + ph + 34);
+  ctx.save();
+  ctx.translate(16, margin.top + ph/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('Multiplicity', 0, 0);
+  ctx.restore();
+}
+
+
+
+
+// ==================== CURVES ====================
+function drawGT() {
+  const canvas = getCurveCanvas();
+  sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!state.relaxationTimes || state.relaxationTimes.length === 0) return;
+
+  const tauM = state.relaxationTimes.map(function(t) { return t / 2; });
+  const maxT = Math.max.apply(null, tauM) * 4;
+  const Gp = state.n * state.kBT;
+  const G0 = Gp * tauM.length;
+  const eta0 = state.modalViscosities ? state.modalViscosities.reduce(function(a,b){return a+b;}, 0) : 0;
+
+  const margin = {top: 38, right: 35, bottom: 72, left: 70};
+  const pw = W - margin.left - margin.right;
+  const ph = H - margin.top - margin.bottom;
+
+  const points = [];
+  const nPts = 250;
+  for (let i = 0; i <= nPts; i++) {
+    const t = (maxT / nPts) * i;
+    let G = 0;
+    for (let k = 0; k < tauM.length; k++) G += Gp * Math.exp(-t / tauM[k]);
+    points.push({t: t, G: G});
+  }
+
+  const useLog = !state.curveYScaleLinear;
+  const Gvals = points.map(function(p) { return p.G; });
+  const scaleInfo = makeYScale(Gvals, margin, ph, useLog);
+  if (!scaleInfo) return;
+
+  ctx.strokeStyle = '#777';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin.left, margin.top);
+  ctx.lineTo(margin.left, margin.top + ph);
+  ctx.lineTo(margin.left + pw, margin.top + ph);
+  ctx.stroke();
+
+  // Y axis ticks
+  if (useLog) {
+    drawLogYTicks(ctx, scaleInfo, margin, pw, ph);
+  } else {
+    ctx.fillStyle = '#bbb';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 5; i++) {
+      const val = (scaleInfo.maxDisplay / 5) * i;
+      const y = margin.top + ph - (ph / 5) * i;
+      ctx.fillText(val.toFixed(2), margin.left - 8, y + 4);
+      ctx.strokeStyle = '#2a2a40';
+      ctx.beginPath(); ctx.moveTo(margin.left, y); ctx.lineTo(margin.left + pw, y); ctx.stroke();
+    }
+  }
+
+  // X axis labels
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#bbb';
+  for (let i = 0; i <= 5; i++) {
+    const t = (maxT / 5) * i;
+    const x = margin.left + (pw / 5) * i;
+    ctx.fillText(t.toFixed(2), x, margin.top + ph + 18);
+  }
+
+  // Clip curves to chart area so they fall off naturally in log mode
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(margin.left, margin.top, pw, ph);
+  ctx.clip();
+
+  // Main G(t) curve
+  ctx.strokeStyle = '#e94560';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i++) {
+    const x = margin.left + (points[i].t / maxT) * pw;
+    const y = scaleInfo.toY(points[i].G);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  const colors = ['#4fc3f7','#81c784','#ffb74d','#ba68c8','#4db6ac','#f06292'];
+  for (let k = 0; k < Math.min(tauM.length, 6); k++) {
+    ctx.strokeStyle = colors[k];
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    for (let i = 0; i < points.length; i++) {
+      const Gk = Gp * Math.exp(-points[i].t / tauM[k]);
+      const x = margin.left + (points[i].t / maxT) * pw;
+      const y = scaleInfo.toY(Gk);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.restore(); // end clip region
+
+  // Title
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Step-Strain Relaxation Modulus  G(t)' + (useLog ? ' (log scale)' : ''), W/2, 22);
+
+  // Axis labels
+  ctx.fillStyle = '#bbb';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('Time  t', W/2, margin.top + ph + 38);
+  ctx.save();
+  ctx.translate(18, margin.top + ph/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('G(t)', 0, 0);
+  ctx.restore();
+
+  // KEY INFO BELOW X-AXIS
+  ctx.fillStyle = '#f5a623';
+  ctx.font = 'bold 12px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('G(t) = Σ G_p · exp(−t/Λ_p)    G_p = n·k_B·T = ' + Gp.toFixed(3) +
+    '    G₀ = ' + G0.toFixed(3) + '    η₀ = ' + eta0.toFixed(4) +
+    '    Λ_max = ' + Math.max.apply(null, tauM).toFixed(4), margin.left, margin.top + ph + 58);
+}
+
+function drawDynamicModuli() {
+  const canvas = getCurveCanvas();
+  sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!state.relaxationTimes || state.relaxationTimes.length === 0) return;
+
+  const tauM = state.relaxationTimes.map(function(t) { return t / 2; });
+  const maxLambda = Math.max.apply(null, tauM);
+  const omegaMin = 0.005 / maxLambda;
+  const omegaMax = 500 / maxLambda;
+
+  const Gp = state.n * state.kBT;
+  const g1 = [], g2 = [];
+  const nPts = 300;
+  for (let i = 0; i <= nPts; i++) {
+    const logW = Math.log(omegaMin) + (Math.log(omegaMax) - Math.log(omegaMin)) * i / nPts;
+    const w = Math.exp(logW);
+    let Gprime = 0, Gdoubleprime = 0;
+    for (let k = 0; k < tauM.length; k++) {
+      const x = w * tauM[k];
+      Gprime += Gp * x * x / (1 + x * x);
+      Gdoubleprime += Gp * x / (1 + x * x);
+    }
+    g1.push({w: w, v: Gprime});
+    g2.push({w: w, v: Gdoubleprime});
+  }
+
+  const useLog = !state.curveYScaleLinear;
+  const margin = {top: 38, right: 35, bottom: 65, left: 70};
+  const pw = W - margin.left - margin.right;
+  const ph = H - margin.top - margin.bottom;
+
+  // Collect all values for scale
+  const allVals = [];
+  for (let i = 0; i < g1.length; i++) { allVals.push(g1[i].v); allVals.push(g2[i].v); }
+  const scaleInfo = makeYScale(allVals, margin, ph, useLog);
+  if (!scaleInfo) return;
+  const minLogW = Math.log(omegaMin), maxLogW = Math.log(omegaMax);
+
+  ctx.strokeStyle = '#777';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin.left, margin.top);
+  ctx.lineTo(margin.left, margin.top + ph);
+  ctx.lineTo(margin.left + pw, margin.top + ph);
+  ctx.stroke();
+
+  // Y axis ticks
+  if (useLog) {
+    drawLogYTicks(ctx, scaleInfo, margin, pw, ph);
+  } else {
+    ctx.fillStyle = '#bbb';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 5; i++) {
+      const val = (scaleInfo.maxDisplay / 5) * i;
+      const y = margin.top + ph - (ph / 5) * i;
+      ctx.fillText(val.toFixed(2), margin.left - 8, y + 4);
+      ctx.strokeStyle = '#2a2a40';
+      ctx.beginPath(); ctx.moveTo(margin.left, y); ctx.lineTo(margin.left + pw, y); ctx.stroke();
+    }
+  }
+
+  ctx.fillStyle = '#bbb';
+  ctx.textAlign = 'center';
+  const logTicks = [-2, -1, 0, 1, 2];
+  for (let ti = 0; ti < logTicks.length; ti++) {
+    const lt = logTicks[ti];
+    const w = Math.exp(lt);
+    const x = margin.left + ((Math.log(w) - minLogW) / (maxLogW - minLogW)) * pw;
+    if (x >= margin.left && x <= margin.left + pw) {
+      ctx.font = '12px sans-serif';
+      drawTenPowerLabel(ctx, x, margin.top + ph + 18, lt);
+      ctx.strokeStyle = '#2a2a40';
+      ctx.beginPath(); ctx.moveTo(x, margin.top); ctx.lineTo(x, margin.top + ph); ctx.stroke();
+    }
+  }
+
+  // Clip curves to chart area so they fall off naturally in log mode
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(margin.left, margin.top, pw, ph);
+  ctx.clip();
+
+  ctx.strokeStyle = '#4fc3f7';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < g1.length; i++) {
+    const x = margin.left + ((Math.log(g1[i].w) - minLogW) / (maxLogW - minLogW)) * pw;
+    const y = scaleInfo.toY(g1[i].v);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = '#e94560';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < g2.length; i++) {
+    const x = margin.left + ((Math.log(g2[i].w) - minLogW) / (maxLogW - minLogW)) * pw;
+    const y = scaleInfo.toY(g2[i].v);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  ctx.restore(); // end clip region
+
+  // Legend — top-left (small, doesn't block data at low ω)
+  ctx.fillStyle = '#4fc3f7';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText("G'(ω) — Storage", margin.left + 8, margin.top + 22);
+  ctx.fillStyle = '#e94560';
+  ctx.fillText('G"(ω) — Loss', margin.left + 8, margin.top + 44);
+
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Dynamic Moduli  G′(ω),  G″(ω)  —  SAOS' + (useLog ? ' (log scale)' : ''), W/2, 22);
+
+  ctx.fillStyle = '#bbb';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('Frequency  ω  (log scale)', W/2, margin.top + ph + 38);
+  ctx.save();
+  ctx.translate(18, margin.top + ph/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText("G'(ω),  G\"(ω)", 0, 0);
+  ctx.restore();
+
+  // FORMULAS BELOW X-AXIS
+  ctx.fillStyle = '#f5a623';
+  ctx.font = 'bold 12px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText("G'(ω) = Σ G_p·(ωΛ_p)²/(1+(ωΛ_p)²)    G\"(ω) = Σ G_p·(ωΛ_p)/(1+(ωΛ_p)²)    G_p=n·k_B·T   Λ_p=ζ/(2Hλ_p)",
+    margin.left, margin.top + ph + 52);
+}
+
+function drawSteadyShear() {
+  const canvas = getCurveCanvas();
+  sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!state.relaxationTimes || state.relaxationTimes.length === 0) return;
+
+  const tauM = state.relaxationTimes.map(function(t) { return t / 2; });
+  const etaPs = state.modalViscosities;
+  const eta0 = etaPs.reduce(function(s, v) { return s + v; }, 0);
+
+  const margin = {top: 40, right: 40, bottom: 68, left: 70};
+  const pw = W - margin.left - margin.right;
+  const ph = H - margin.top - margin.bottom;
+
+  const srMin = 0.0001, srMax = 10000;
+  const minLogSR = Math.log(srMin), maxLogSR = Math.log(srMax);
+
+  const nPts = 300;
+  const etaCurve = [];
+  for (let i = 0; i <= nPts; i++) {
+    const logSR = minLogSR + (maxLogSR - minLogSR) * i / nPts;
+    const sr = Math.exp(logSR);
+    let etaVal = 0;
+    for (let p = 0; p < tauM.length; p++) {
+      const x2 = tauM[p] * sr;
+      etaVal += etaPs[p] / (1 + x2 * x2);
+    }
+    etaCurve.push({sr: sr, v: etaVal});
+  }
+
+  const useLog = !state.curveYScaleLinear;
+  const etaVals = etaCurve.map(function(p) { return p.v; });
+  const scaleInfo = makeYScale(etaVals, margin, ph, useLog);
+  if (!scaleInfo) return;
+
+  ctx.strokeStyle = '#777';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin.left, margin.top);
+  ctx.lineTo(margin.left, margin.top + ph);
+  ctx.lineTo(margin.left + pw, margin.top + ph);
+  ctx.stroke();
+
+  // Y axis ticks
+  if (useLog) {
+    drawLogYTicks(ctx, scaleInfo, margin, pw, ph);
+  } else {
+    ctx.fillStyle = '#bbb';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 5; i++) {
+      const val = (scaleInfo.maxDisplay / 5) * i;
+      const y = margin.top + ph - (ph / 5) * i;
+      ctx.fillText(val.toFixed(3), margin.left - 8, y + 4);
+      ctx.strokeStyle = '#2a2a40';
+      ctx.beginPath(); ctx.moveTo(margin.left, y); ctx.lineTo(margin.left + pw, y); ctx.stroke();
+    }
+  }
+
+  ctx.fillStyle = '#bbb';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('η(γ̇)', margin.left - 55, margin.top - 10);
+
+  ctx.fillStyle = '#bbb';
+  ctx.textAlign = 'center';
+  const srTicks = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+  for (let ti = 0; ti < srTicks.length; ti++) {
+    const lt = srTicks[ti];
+    const sr = Math.pow(10, lt);
+    const x = margin.left + ((Math.log(sr) - minLogSR) / (maxLogSR - minLogSR)) * pw;
+    if (x >= margin.left && x <= margin.left + pw) {
+      ctx.font = '12px sans-serif';
+      drawTenPowerLabel(ctx, x, margin.top + ph + 18, lt);
+      ctx.strokeStyle = '#2a2a40';
+      ctx.beginPath(); ctx.moveTo(x, margin.top); ctx.lineTo(x, margin.top + ph); ctx.stroke();
+    }
+  }
+
+  // Clip curves to chart area so they fall off naturally in log mode
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(margin.left, margin.top, pw, ph);
+  ctx.clip();
+
+  // η(γ̇) curve
+  ctx.strokeStyle = '#4fc3f7';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < etaCurve.length; i++) {
+    const x = margin.left + ((Math.log(etaCurve[i].sr) - minLogSR) / (maxLogSR - minLogSR)) * pw;
+    const y = scaleInfo.toY(etaCurve[i].v);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Dashed individual modes
+  const colors = ['#4fc3f7','#81c784','#ffb74d','#ba68c8','#4db6ac','#f06292'];
+  for (let p = 0; p < Math.min(tauM.length, 6); p++) {
+    ctx.strokeStyle = colors[p];
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    for (let i = 0; i < etaCurve.length; i++) {
+      const x2r = tauM[p] * etaCurve[i].sr;
+      const v = etaPs[p] / (1 + x2r * x2r);
+      const x = margin.left + ((Math.log(etaCurve[i].sr) - minLogSR) / (maxLogSR - minLogSR)) * pw;
+      const y = scaleInfo.toY(v);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // η₀ reference
+  const yEta0 = scaleInfo.toY(eta0);
+  if (yEta0 >= margin.top && yEta0 <= margin.top + ph) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 6]);
+    ctx.beginPath();
+    ctx.moveTo(margin.left, yEta0);
+    ctx.lineTo(margin.left + pw, yEta0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('η₀=' + eta0.toFixed(3), margin.left - 4, yEta0 + 4);
+  }
+  ctx.restore(); // end clip region
+
+  // Title
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Steady Shear Viscosity  η(γ̇)  —  Cox–Merz Formula' + (useLog ? ' (log scale)' : ''), W/2, 22);
+
+  ctx.fillStyle = '#bbb';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('Shear rate  γ̇  (log scale)', W/2, margin.top + ph + 38);
+
+  // FORMULA BELOW X-AXIS
+  ctx.fillStyle = '#f5a623';
+  ctx.font = 'bold 12px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('η(γ̇) = Σ η_p / (1+(Λ_p·γ̇)²)    η_p = n·k_B·T·Λ_p    Λ_p = ζ/(2Hλ_p)    η₀ = ' + eta0.toFixed(4) +
+    '    (Cox–Merz rule: |η*(ω)| at ω=γ̇)',
+    margin.left, margin.top + ph + 54);
+}
+
+function drawModalSpectrumSummary() {
+  const canvas = getCurveCanvas();
+  sizeCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!state.relaxationTimes || state.relaxationTimes.length === 0) return;
+
+  const tauM = state.relaxationTimes.map(function(t) { return t / 2; });
+  const etas = state.modalViscosities;
+  const Gp = state.n * state.kBT;
+  const eta0 = etas.reduce(function(a,b){return a+b;}, 0);
+  const psi10 = tauM.reduce(function(s, Lp, i) { return s + 2 * etas[i] * Lp; }, 0);
+
+  const margin = {top: 32, right: 20, bottom: 10, left: 55};
+  const pw = W - margin.left - margin.right;
+  const ph = H - margin.top - margin.bottom;
+  // Fully proportional — bar charts and text both scale with panel size.
+  const leftW = pw * 0.45;
+  const midGap = Math.max(25, pw * 0.06);
+  const rightX = margin.left + leftW + midGap;
+
+  const barAreaH = ph * 0.42;
+  const barAreaH2 = ph * 0.42;
+  const maxLambda = Math.max.apply(null, tauM) * 1.2;
+  const barW = Math.min(90, leftW / Math.max(tauM.length, 2) - 6);
+  const barGap = leftW / Math.max(tauM.length, 1);
+  const colors = ['#4fc3f7','#81c784','#ffb74d','#ba68c8','#4db6ac','#f06292','#7986cb','#e57373'];
+
+  const y0 = margin.top + 5;
+  ctx.strokeStyle = '#666';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin.left, y0); ctx.lineTo(margin.left, y0 + barAreaH);
+  ctx.lineTo(margin.left + leftW, y0 + barAreaH); ctx.stroke();
+
+  for (let i = 0; i < tauM.length; i++) {
+    const x = margin.left + barGap * i + barGap/2 - barW/2;
+    const h = Math.max(2, (tauM[i] / maxLambda) * barAreaH * 0.92);
+    const y = y0 + barAreaH - h;
+    ctx.fillStyle = colors[i % colors.length];
+    roundRect(ctx, x, y, barW, h, 3); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(tauM[i].toFixed(3), x + barW/2, y - 4);
+  }
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Λ_p = ζ/(2Hλ_p)  —  Maxwell Relaxation Times', margin.left, y0 - 4);
+
+  const y1 = y0 + barAreaH + 28;
+  const maxEta = Math.max.apply(null, etas) * 1.2;
+
+  ctx.strokeStyle = '#666';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin.left, y1); ctx.lineTo(margin.left, y1 + barAreaH2);
+  ctx.lineTo(margin.left + leftW, y1 + barAreaH2); ctx.stroke();
+
+  for (let i = 0; i < etas.length; i++) {
+    const x = margin.left + barGap * i + barGap/2 - barW/2;
+    const h = Math.max(2, (etas[i] / maxEta) * barAreaH2 * 0.92);
+    const y = y1 + barAreaH2 - h;
+    ctx.fillStyle = colors[i % colors.length];
+    roundRect(ctx, x, y, barW, h, 3); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(etas[i].toFixed(3), x + barW/2, y - 4);
+  }
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('η_p = n·k_B·T·Λ_p  —  Modal Viscosities', margin.left, y1 - 4);
+
+  const lam = state.eigenvalues.filter(function(l) { return l > 1e-10; });
+  const sumRecip = lam.reduce(function(s,l) { return s + 1/l; }, 0);
+  const allLines = [
+    {l: '=== RHEOLOGICAL FUNCTIONS ===', c: '#f5a623', s: 13},
+    {l: '', c: '#888', s: 6},
+    {l: 'Step strain:  σ(t) = G(t) · γ₀', c: '#fff', s: 13},
+    {l: 'G(t) = Σ G_p·exp(−t/Λ_p)', c: '#f5a623', s: 13},
+    {l: 'G_p = n·k_B·T = ' + Gp.toFixed(3), c: '#ddd', s: 12},
+    {l: '', c: '#888', s: 6},
+    {l: "SAOS:  G'(ω) = Σ G_p·(ωΛ_p)²/(1+(ωΛ_p)²)", c: '#4fc3f7', s: 12},
+    {l: '       G"(ω) = Σ G_p·(ωΛ_p)/(1+(ωΛ_p)²)', c: '#e94560', s: 12},
+    {l: '', c: '#888', s: 6},
+    {l: 'Steady shear:  η = Σ η_p = ' + eta0.toFixed(4), c: '#fff', s: 13},
+    {l: 'Ψ₁₀ = 2 Σ η_p·Λ_p² = ' + psi10.toFixed(4), c: '#fff', s: 12},
+    {l: '', c: '#888', s: 6},
+    {l: 'η₀ = (n·k_B·T·ζ)/(2H)·Σ 1/λ_p', c: '#81c784', s: 12},
+    {l: 'Σ 1/λ_p = ' + sumRecip.toFixed(3), c: '#aaa', s: 12},
+    {l: '', c: '#888', s: 6},
+    {l: 'Internal modes: ' + tauM.length, c: '#ddd', s: 12},
+    {l: 'Distinct λ: ' + (new Set(lam.map(function(l){return l.toFixed(4);}))).size, c: '#ddd', s: 12},
+  ];
+
+  for (let i = 0; i < allLines.length; i++) {
+    ctx.fillStyle = allLines[i].c;
+    ctx.font = 'bold ' + allLines[i].s + 'px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(allLines[i].l, rightX, margin.top + 8 + i * 20);
+  }
+
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Modal Spectrum & Rheological Functions Summary', W/2, 18);
+}
+// ==================== RESULTS DISPLAY ====================
+function displayResults() {
+  const body = document.getElementById('results-body');
+  if (!state.eigenvalues) {
+    body.innerHTML = '<div style="color:#667;text-align:center;padding:40px;">Press <strong style="color:#e94560;">▶ Compute</strong> to analyze.</div>';
+    return;
+  }
+
+  const N = state.N;
+  const lam = state.eigenvalues;
+  const tauM = state.relaxationTimes ? state.relaxationTimes.map(t => t / 2) : [];
+
+  let html = '';
+
+  // Adjacency matrix
+  html += `<div class="result-section"><h4>Adjacency Matrix A (${N}×${N})</h4><div class="result-data">${matrixToStr(state.A)}</div></div>`;
+
+  // Degree matrix
+  html += `<div class="result-section"><h4>Degree Matrix D</h4><div class="result-data">${matrixToStr(state.D)}</div></div>`;
+
+  // Laplacian
+  const Ldisplay = state.useWeighted ? state.LH : state.L;
+  html += `<div class="result-section"><h4>${state.useWeighted ? 'Weighted ' : ''}Graph Laplacian ${state.useWeighted ? 'L_H' : 'L'} (${N}×${N})</h4><div class="result-data">${matrixToStr(Ldisplay)}</div></div>`;
+
+  // Incidence matrix
+  if (state.B && state.B.length <= 10) {
+    html += `<div class="result-section"><h4>Incidence Matrix B (${state.B.length}×${N})</h4><div class="result-data">${matrixToStr(state.B)}</div></div>`;
+  }
+
+  // Mobility matrix (if HI enabled)
+  if (state.useHI && state.mobilityMatrix) {
+    html += `<div class="result-section"><h4>Mobility Matrix M (${N}×${N}, Preaveraged Oseen)</h4><div class="result-data">${matrixToStr(state.mobilityMatrix, 4)}</div></div>`;
+  }
+
+  // Eigenvalues
+  const lamStr = lam.map((l, i) => {
+    const isZero = l < 1e-10;
+    const degCount = lam.filter(x => Math.abs(x - l) < 1e-8).length;
+    const rpt = degCount > 1 ? ` (×${degCount})` : '';
+    return `λ_${i} = ${l.toFixed(6)}${isZero ? ' ← Translational mode' : ''}${rpt}`;
+  }).join('\n');
+  const matLabel = state.useHI ? 'Generalized Eigenvalues α_k of (L_H, R) — HI'
+    : (state.useWeighted ? (state.isGeneralized ? 'Generalized Eigenvalues α_k of (L_H, Z)' : 'Eigenvalues λ_k of Weighted Laplacian L_H')
+    : 'Eigenvalues λ_k of Graph Laplacian L');
+  html += `<div class="result-section"><h4>${matLabel}</h4><div class="result-data">${lamStr}</div></div>`;
+
+  // Normal modes
+  if (state.eigenvectors && N <= 8) {
+    let modesStr = '';
+    for (let k = 0; k < N; k++) {
+      const v = state.eigenvectors[k];
+      const vStr = v.map(x => x.toFixed(4)).join(', ');
+      modesStr += `v_${k} = [${vStr}]^T,  λ_${k} = ${lam[k].toFixed(4)}\n`;
+    }
+    html += `<div class="result-section"><h4>Eigenvectors v<sub>k</sub> (Normal Modes)</h4><div class="result-data">${modesStr}</div></div>`;
+  }
+
+  // Relaxation times
+  if (state.relaxationTimes && state.relaxationTimes.length > 0) {
+    let tauDisplay;
+    if (state.isGeneralized) {
+      tauDisplay = state.relaxationTimes.map((t, i) => {
+        const a = (1/t);
+        return 'τ_' + (i+1) + ' = 1/α_' + (i+1) + ' = ' + t.toFixed(4) + ' (modal),  Λ_' + (i+1) + ' = 1/(2α_' + (i+1) + ') = ' + (t/2).toFixed(4) + ' (Maxwell time)';
+      }).join('\n');
+    } else {
+        tauDisplay = state.relaxationTimes.map((t, i) => {
+          const lamVal = state.eigenvalues[i+1] ? state.eigenvalues[i+1].toFixed(4) : '?';
+          const formula = state.useWeighted
+            ? 'τ_' + (i+1) + ' = ζ/λ_' + (i+1) + ' = ' + t.toFixed(4) + ' (modal),  Λ_' + (i+1) + ' = ζ/(2λ_' + (i+1) + ') = ' + (t/2).toFixed(4) + ' (Maxwell time)'
+            : 'τ_' + (i+1) + ' = ζ/(H·λ_' + (i+1) + ') = ' + t.toFixed(4) + ' (modal),  Λ_' + (i+1) + ' = ζ/(2H·λ_' + (i+1) + ') = ' + (t/2).toFixed(4) + ' (Maxwell time)';
+          return formula;
+        }).join('\n');
+    html += `<div class="result-section"><h4>${state.isGeneralized ? 'Generalized Relaxation Rates & Times' : 'Relaxation Times τ_k'}</h4><div class="result-data">${tauDisplay}</div></div>`;
+  }
+  }
+
+  // Zero-shear viscosity
+  if (state.modalViscosities) {
+    const eta0 = state.modalViscosities.reduce((a, b) => a + b, 0);
+    html += `<div class="result-section"><h4>Zero-Shear Viscosity η<sub>0</sub></h4><div class="result-data">η₀ = ${eta0.toFixed(6)} = (n·k_B·T·ζ)/(2H) · Σ 1/λ_k</div></div>`;
+  }
+
+  // Constitutive equation — compute actual coefficients from ring.tex theory
+  // Λ_p = τ_p/2 = ζ/(2Hλ_p) are the Maxwell stress relaxation times
+  // e_k = elementary symmetric polynomials of {Λ_p} (distinct eigenvalues only)
+  // η_group for each distinct eigenvalue = multiplicity × n·k_B·T·Λ
+  const internalLam = lam.filter(l => l > 1e-10);
+  // Get distinct eigenvalues and their multiplicities
+  const distinctMap = new Map();
+  for (const l of internalLam) {
+    const key = l.toFixed(8);
+    if (!distinctMap.has(key)) distinctMap.set(key, {val: l, mult: 0});
+    distinctMap.get(key).mult++;
+  }
+  const distinctEntries = [...distinctMap.values()].sort((a,b) => a.val - b.val);
+  const r = distinctEntries.length;
+
+  // Maxwell times for each distinct eigenvalue
+  // Generalized: Λ = 1/(2α_k); Weighted: Λ = ζ/(2λ_k); Unweighted: Λ = ζ/(2H·λ_k)
+  const distinctLambdas = state.isGeneralized
+    ? distinctEntries.map(d => 1 / (2 * d.val))
+    : (state.useWeighted
+        ? distinctEntries.map(d => state.zeta / (2 * d.val))
+        : distinctEntries.map(d => state.zeta / (2 * state.H * d.val)));
+  // Total viscosity for each distinct eigenvalue group
+  const groupedEtas = distinctEntries.map((d, i) => d.mult * state.n * state.kBT * distinctLambdas[i]);
+
+  // Elementary symmetric polynomials of the Maxwell times
+  const eCoeffs = computeElementarySymmetric(distinctLambdas);
+  // RHS viscosity coefficients
+  const rhsCoeffs = computeRHSViscosities(distinctLambdas, groupedEtas);
+
+  html += `<div class="result-section"><h4>Constitutive Equation</h4>`;
+  html += `<div style="font-size:0.88em; color:#ccc; padding:4px;">`;
+
+  // Display distinct eigenvalues
+  html += `<strong>Distinct nonzero eigenvalues (r = ${r}):</strong><br>`;
+  const lamFormula = state.isGeneralized ? '1/(2μ' : (state.useWeighted ? 'ζ/(2μ' : 'ζ/(2H·μ');
+  for (let i = 0; i < r; i++) {
+    const d = distinctEntries[i];
+    html += `  μ<sub>${i+1}</sub> = ${d.val.toFixed(4)} (×${d.mult}),  Λ<sub>${i+1}</sub> = ${lamFormula}<sub>${i+1}</sub>) = ${distinctLambdas[i].toFixed(4)} (Maxwell time),  η<sub>${i+1}</sub> = ${d.mult} × n·k<sub>B</sub>·T·Λ<sub>${i+1}</sub> = ${groupedEtas[i].toFixed(4)} (group viscosity)<br>`;
+  }
+
+  // LHS: τ + e₁·δτ/δt + e₂·δ²τ/δt² + ...  (HTML formatted)
+  html += `<br><strong>Total stress constitutive equation:</strong><br>`;
+  html += `<span style="color:#f5a623;font-size:1.05em;">τ`;
+  for (let k = 1; k <= r; k++) {
+    const sk = k === 1 ? '' : `<sup>${k}</sup>`;
+    html += ` + e<sub>${k}</sub>·δ${sk}τ/δt${sk}`;
+  }
+  html += ` = 2η<sub>0</sub>* D`;
+  for (let k = 1; k < r; k++) {
+    const sk = k === 1 ? '' : `<sup>${k}</sup>`;
+    html += ` + 2η<sub>${k}</sub>*·δ${sk}D/δt${sk}`;
+  }
+  html += `</span><br><br>`;
+
+  // Show coefficients
+  html += `<strong>LHS coefficients e<sub>k</sub> (elementary symmetric polynomials of Λ<sub>p</sub>):</strong><br>`;
+  for (let k = 0; k < eCoeffs.length; k++) {
+    html += `  e<sub>${k+1}</sub> = ${eCoeffs[k].toFixed(6)}<br>`;
+  }
+
+  html += `<br><strong>RHS viscosity coefficients η<sub>k</sub>*:</strong><br>`;
+  html += `  η<sub>0</sub>* = ${rhsCoeffs[0].toFixed(6)}  (total zero-shear viscosity)<br>`;
+  for (let k = 1; k < rhsCoeffs.length; k++) {
+    html += `  η<sub>${k}</sub>* = ${rhsCoeffs[k].toFixed(6)}<br>`;
+  }
+
+  html += `</div></div>`;
+
+  body.innerHTML = html;
+}
+
+function matrixToStr(M, precision) {
+  if (!M) return '';
+  if (precision === undefined) precision = 3;
+
+  // Check if matrix is integer-valued
+  var allInteger = true;
+  for (var i = 0; i < M.length && allInteger; i++) {
+    for (var j = 0; j < M[i].length && allInteger; j++) {
+      var v = M[i][j];
+      if (Math.abs(v - Math.round(v)) > 1e-9) { allInteger = false; break; }
+    }
+  }
+
+  if (allInteger) {
+    // Display as integers with aligned columns
+    // Find max abs value for column width
+    var maxAbs = 0;
+    for (var i = 0; i < M.length; i++) {
+      for (var j = 0; j < M[i].length; j++) {
+        maxAbs = Math.max(maxAbs, Math.abs(Math.round(M[i][j])));
+      }
+    }
+    var width = Math.max(2, String(maxAbs).length + 1);
+    var rows = [];
+    for (var i = 0; i < M.length; i++) {
+      var row = '';
+      for (var j = 0; j < M[i].length; j++) {
+        var val = Math.round(M[i][j]);
+        row += String(val).padStart(width, ' ');
+      }
+      rows.push(row);
+    }
+    return rows.join('\n');
+  } else {
+    // Float display
+    var rows = M.map(function(row) {
+      return row.map(function(v) {
+        if (Math.abs(v) < 1e-10) return ' 0'.padStart(precision + 3);
+        return (v >= 0 ? ' ' : '') + v.toFixed(precision);
+      }).join(' ');
+    });
+    return rows.join('\n');
+  }
+}
+
+
+// ==================== CONSTITUTIVE EQUATION COEFFICIENTS ====================
+// From ring.tex: the total stress satisfies an r-th order UCM equation
+//   τ + e₁ δτ/δt + e₂ δ²τ/δt² + ... + e_r δ^r τ/δt^r = RHS
+// where e_k are elementary symmetric polynomials of the Maxwell times Λ₁, ..., Λ_r
+//   e₁ = Σ Λ_p
+//   e₂ = Σ_{p<q} Λ_p Λ_q
+//   e₃ = Σ_{p<q<r} Λ_p Λ_q Λ_r
+//   ...
+
+function computeElementarySymmetric(lambdaArray) {
+  // lambdaArray = sorted array of distinct Maxwell relaxation times Λ_p
+  var r = lambdaArray.length;
+  if (r === 0) return [];
+  // e[k] = elementary symmetric polynomial of degree k (1-indexed)
+  // Use dynamic programming: dp[i][k] = sum of k-products from first i elements
+  var dp = [];
+  for (var i = 0; i <= r; i++) {
+    dp[i] = new Array(r + 1).fill(0);
+    dp[i][0] = 1; // empty product = 1
+  }
+  for (var i = 1; i <= r; i++) {
+    for (var k = 0; k <= r; k++) {
+      dp[i][k] = dp[i-1][k];
+      if (k >= 1) dp[i][k] += dp[i-1][k-1] * lambdaArray[i-1];
+    }
+  }
+  var e = [];
+  for (var k = 1; k <= r; k++) e.push(dp[r][k]);
+  return e;
+}
+
+// Compute the RHS viscosity coefficients for the total constitutive equation
+// RHS = 2 [ η₀* D + η₁* δD/δt + η₂* δ²D/δt² + ... ]
+// where η*_k = Σ_p η_p · (sum of k-products of the OTHER Λ_q, q≠p)
+function computeRHSViscosities(distinctLambdas, modalEtas) {
+  // distinctLambdas: array of Λ values (one per distinct eigenvalue)
+  // modalEtas: total viscosity for each distinct eigenvalue (η_group = multiplicity * n*kBT*Λ)
+  var r = distinctLambdas.length;
+  if (r === 0) return [];
+  var rhs = [];
+  for (var deg = 0; deg < r; deg++) {
+    var coeff = 0;
+    for (var p = 0; p < r; p++) {
+      // Sum over all (deg)-products of Λ_q where q ≠ p
+      var others = [];
+      for (var q = 0; q < r; q++) { if (q !== p) others.push(distinctLambdas[q]); }
+      var ek_others = computeElementarySymmetric(others);
+      var term = (deg === 0) ? 1 : (ek_others[deg - 1] || 0);
+      coeff += modalEtas[p] * term;
+    }
+    rhs.push(coeff);
+  }
+  return rhs;
+}
+
+
+// ==================== MAIN ====================
+function computeAll() {
+  buildGraph();
+  computeEigenvalues();
+  displayResults();
+  updateViz();
+  updateCurves();
+  updateModeSelector();
+}
+
+// Initialize
+onGraphTypeChange();
+window.addEventListener('resize', () => { updateViz(); updateCurves(); });
+
+// Run initial computation
+setTimeout(computeAll, 200);
+</script>
+</body>
+</html>
